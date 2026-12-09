@@ -9,8 +9,9 @@ npx skills add 0g-axion/comfy-skills
 ```
 
 The skill drives [`comfy-cli`](https://www.npmjs.com/package/comfy-cli)
-(`0.9.2` or newer; run `comfy --version`) and points MCP clients at
-[`@0g-axion/comfy-mcp`](https://www.npmjs.com/package/@0g-axion/comfy-mcp).
+(`0.12.0` or newer; run `comfy --version`) and points MCP clients at
+[`@0g-axion/comfy-mcp`](https://www.npmjs.com/package/@0g-axion/comfy-mcp)
+(`0.9.0` or newer for the liquidity and launch tools).
 An Infinity launch creates a token and locks its supply in the price ladder.
 Launch terms and recipient shares are configurable; fees and splits come from
 the selected deployment and the pool's onchain configuration. The optional
