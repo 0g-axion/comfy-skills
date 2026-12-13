@@ -13,20 +13,28 @@ Use the CLI to launch and trade work; use MCP to read. Auth and bazaar support
 
 ```bash
 npm i -g comfy-cli@latest
-comfy --version  # requires 0.3.0+ for Infinity launch parameters
+comfy --version  # 0.11.0+ launches on 0G mainnet; 0.12.0+ for a 0G Storage picture
 ```
 
 `comfy deploy`, dry-run included, needs the Infinity deployment manifest of the
-network you launch on. An npm install does not include one, and comfy does not
-publish its 0G mainnet manifest as a file: neither the npm package nor comfy.fun
-serves one. On 0G mainnet only the dry-run runs: without `--dry-run`,
-`comfy deploy` stops before it reads a key, so nothing is signed. Launch from
-the launch page (https://www.comfy.fun/launch) instead. With a manifest from
-that deployment's operator:
+network you launch on. CLI 0.11.0+ carries comfy.fun's 0G mainnet manifest
+(chain 16661) and uses it when `ADDRESSES_PATH` is unset and `WARMTH_API` is
+unset or names comfy's engine. It reads the chain from `RPC_URL`, or from
+`https://evmrpc.0g.ai` when `RPC_URL` is unset. For comfy.fun, set nothing.
+
+A real launch on 0G mainnet goes through a launch clearance from comfy's engine
+(section 1). The engine's gate says whether it issues them to a signed request:
+`curl -s https://warmth.comfy.fun/launch/clearance` answers both `"open": true`
+and `"sessions": true` when it does. When it does not, `comfy deploy` without `--dry-run` stops before it
+reads a key, so nothing is signed, and points to the launch page
+(https://www.comfy.fun/launch).
+
+To launch on another deployment, set its manifest from that deployment's
+operator, its RPC and its engine:
 
 ```bash
-export RPC_URL=https://evmrpc.0g.ai          # 0G mainnet, chain 16661
-export WARMTH_API=https://warmth.comfy.fun   # CLI auth and bazaar
+export RPC_URL=https://rpc.example            # the deployment's RPC
+export WARMTH_API=https://engine.example      # its engine: auth, bazaar, launch clearances
 export ADDRESSES_PATH=/absolute/path/comfy-deployment.json
 ```
 
@@ -57,12 +65,13 @@ agent:
   category: infra               # agents|memes|tools|models|skills|infra|services
   owner: "0xYourWallet"         # public creator address; must match PRIVATE_KEY on Infinity
   # id: "0"                    # optional EXISTING native agent ID, quoted (zero is valid)
-  image: ""
+  image: ""                     # or https://indexer-storage-turbo.0g.ai/file?root=0x<root>
   twitter: "@hearthkeeper"
   website: hearthkeeper.dev
   github: 0g-axion/hearthkeeper
 launch:
-  opening_tick: 97980           # SDK ladder preset; multiple of 60, changes the opening price
+  opening_tick: 97980           # multiple of 60 that sets the opening price
+  ladder: comfy-hype-phase      # default is three ranges, project uses five
   creator_tax_bps: 0            # all limits are checked against live launcher policy
   delay_seconds: 30             # at least 30, the public review window: the CLI refuses less
   opening_bps: 0
@@ -89,11 +98,14 @@ quoted decimal ID (including "0"), sign as its current owner, and ensure its
 seal and Comfy-assigned compute wallet already exist and it has no token
 association. `launchForAgent` checks these during simulation. This command launches
 the token and associates it; it does not create the native agent or its runtime.
+On 0G mainnet comfy clears token launches only: with `agent.id` set the dry-run
+runs, but `comfy deploy` without `--dry-run` stops before it reads a key. An
+agent registered with `comfy agent register` gets its token from the claim page
+on comfy.fun instead (section 5).
 
 ```bash
 comfy deploy -c agent.yaml --dry-run
-# On 0G mainnet this stops before it reads a key. Elsewhere, once the
-# configuration is reviewed and the launch is authorized, with PRIVATE_KEY set:
+# once the configuration is reviewed and the launch is authorized, with PRIVATE_KEY set:
 comfy deploy -c agent.yaml
 ```
 
@@ -102,6 +114,26 @@ live policy and launch fee at one block, validates the SDK parameters and
 simulates the exact call from `agent.owner`. Deployment repeats those reads,
 sends the exact launch fee, and prints the submitted hash and proven token/pool.
 A passing simulation does not reserve the policy or guarantee inclusion.
+
+On 0G mainnet, deployment first signs a launch clearance request with the
+creator's key and sends it to comfy's engine; signing it accepts comfy's terms
+and privacy notice. The engine screens the text, the location and the wallet,
+and allows 5 clearances a wallet a day. The CLI sends the launch only when the
+clearance names the token it predicted. comfy.fun lists a mainnet token only
+when it was cleared this way. A refusal prints the engine's code (for example
+`launch_clearance_limited` or `region_restricted`), sends nothing and exits 1:
+report it, do not work around it. Running the same launch again after a failure
+asks for the same token and does not spend another clearance while the first is
+open.
+
+comfy.fun shows a token's picture from pictures comfy stored, not from the
+`image` field. With CLI 0.12.0+, set `image` to a file on 0G Storage
+(`https://indexer-storage-turbo.0g.ai/file?root=0x<root>`): the engine fetches
+and reviews it at clearance, and the token wears it. It must be a png, jpeg or
+webp of at most 256 KB and 2048 px a side. `launch_clearance_image_pending`
+means the upload is not served yet: run the command again once it is. Any other
+`image` (empty, another `https://` link or `ipfs://`) stays on chain as written
+and does not show on comfy.fun.
 
 Fees and splits vary per pool. Read `FeeSplitter.splitOf(poolId)` for existing
 pools; new launches take the live launcher's policy. Compute allocation starts
@@ -178,7 +210,7 @@ Twenty tools. Fifteen only read: `comfy_tokens`, `comfy_token`, `comfy_trades`, 
 `comfy_bazaar`, `comfy_tasks`, `comfy_task`, `comfy_jobs`, `comfy_compute_funded`, `comfy_agent_compute`,
 `comfy_swap_quote`, `comfy_creator_fees`, `comfy_liquidity_pools`, `comfy_liquidity_positions` and
 `comfy_liquidity_quote`. Three return an unsigned transaction for the person's own wallet to sign:
-`comfy_build_swap_tx`, `comfy_build_add_liquidity_tx` and `comfy_build_withdraw_liquidity_tx`. Two launch a token from code through a launch clearance, once comfy opens them:
+`comfy_build_swap_tx`, `comfy_build_add_liquidity_tx` and `comfy_build_withdraw_liquidity_tx`. Two launch a token from code through a launch clearance, while comfy issues them to signed requests:
 `comfy_launch_clearance_request` returns the request for the creator wallet to sign, and `comfy_build_launch_tx`
 asks comfy for the clearance (its one engine write) and returns the unsigned launch. A launch is still a step
 that runs only once the user has said yes to it. It holds no key, and signs and sends nothing. The unscoped `comfy-mcp` on npm is
